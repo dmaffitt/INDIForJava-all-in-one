@@ -256,12 +256,12 @@ public final class INDIPipedConnections {
             if (connection.isClosed()) {
                 throw new IOException("stream closed");
             }
-            try {
-                outputQueue.put(element);
-            } catch (InterruptedException e) {
-                connection.close();
-                throw new IOException("queue closed", e);
-            }
+            // offer, not put: the queue has no bound, so there is nothing to
+            // wait for, and put would refuse a thread whose interrupt is set. A
+            // driver's thread that was told to stop while it writes one last
+            // update must not take the driver's connection down with it; the
+            // interrupt stays set for the thread's own loop to see.
+            outputQueue.offer(element);
         }
     }
 

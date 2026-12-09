@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Timeout(10)
 class INDIPipedConnectionsTest {
@@ -49,6 +50,21 @@ class INDIPipedConnectionsTest {
         INDIPipedConnections pipe = new INDIPipedConnections();
         pipe.first().close();
         assertThrows(IOException.class, () -> pipe.first().getINDIOutputStream().writeObject(new GetProperties()));
+    }
+
+    @Test
+    void aWriteByAnInterruptedThreadGoesThroughAndLeavesTheConnectionOpen() throws IOException {
+        INDIPipedConnections pipe = new INDIPipedConnections();
+        Thread.currentThread().interrupt();
+        try {
+            pipe.first().getINDIOutputStream().writeObject(new GetProperties().setVersion("1.7"));
+            assertTrue(Thread.currentThread().isInterrupted(), "the interrupt is the thread's own to act on");
+        } finally {
+            Thread.interrupted(); // not into the next test
+        }
+        pipe.first().getINDIOutputStream().writeObject(new GetProperties().setVersion("1.8"));
+        assertEquals("1.7", assertInstanceOf(GetProperties.class, pipe.second().getINDIInputStream().readObject()).getVersion());
+        assertEquals("1.8", assertInstanceOf(GetProperties.class, pipe.second().getINDIInputStream().readObject()).getVersion());
     }
 
     private static INDIProtocol<?> readQuietly(INDIConnection connection) {
